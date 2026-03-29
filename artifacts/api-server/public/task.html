@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Complete Task - L1 Earning System</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      color: #fff;
+      padding-top: 90px;
+    }
+
+    .floating-timer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      background: rgba(15, 20, 40, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 2px solid #00d4aa;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .floating-timer .brand {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #00d4aa;
+      white-space: nowrap;
+    }
+
+    .floating-timer .timer-display {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .timer-ring {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+
+    .timer-ring svg {
+      transform: rotate(-90deg);
+      width: 52px;
+      height: 52px;
+    }
+
+    .timer-ring .bg-c { fill: none; stroke: rgba(255,255,255,0.1); stroke-width: 5; }
+    .timer-ring .prog-c {
+      fill: none;
+      stroke: #00d4aa;
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-dasharray: 138;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 1s linear, stroke 0.3s;
+    }
+
+    .timer-ring .timer-num {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 0.65rem;
+      font-weight: bold;
+      color: #00d4aa;
+      white-space: nowrap;
+    }
+
+    .timer-hms {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #00d4aa;
+      letter-spacing: 2px;
+      font-family: monospace;
+    }
+
+    .status-pill {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-pill.active { background: rgba(0,212,170,0.2); color: #00d4aa; border: 1px solid #00d4aa; }
+    .status-pill.paused { background: rgba(255,165,0,0.2); color: #ffa500; border: 1px solid #ffa500; }
+    .status-pill.done { background: rgba(0,212,170,0.2); color: #00d4aa; border: 1px solid #00d4aa; }
+
+    .container {
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .scroll-instruction {
+      padding: 14px 16px;
+      background: rgba(255,165,0,0.1);
+      border: 1px solid rgba(255,165,0,0.3);
+      border-radius: 10px;
+      text-align: center;
+      font-size: 0.88rem;
+      color: #ffd080;
+    }
+
+    .scroll-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    .scroll-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffa500;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .task-link-box {
+      padding: 18px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .task-link-box h3 {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .task-link { color: #00d4aa; word-break: break-all; font-size: 0.9rem; text-decoration: none; }
+    .task-link:hover { text-decoration: underline; }
+
+    .open-link-btn {
+      display: block;
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      background: linear-gradient(135deg, #00d4aa, #00a07c);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      transition: opacity 0.2s;
+    }
+
+    .open-link-btn:hover { opacity: 0.9; }
+
+    .scroll-area {
+      width: 100%;
+      height: 250px;
+      overflow-y: scroll;
+      background: rgba(255,255,255,0.04);
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 15px;
+    }
+
+    .scroll-content p {
+      margin-bottom: 12px;
+      line-height: 1.6;
+      color: rgba(255,255,255,0.7);
+      font-size: 0.88rem;
+    }
+
+    .scroll-content h4 { color: #00d4aa; margin-bottom: 8px; }
+
+    .success-box {
+      display: none;
+      padding: 25px;
+      background: rgba(0, 212, 170, 0.15);
+      border: 2px solid #00d4aa;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .success-box.show { display: block; }
+    .success-icon { font-size: 3rem; margin-bottom: 10px; }
+    .success-box h2 { font-size: 1.4rem; color: #00d4aa; margin-bottom: 8px; }
+
+    .coin-badge {
+      display: inline-block;
+      padding: 6px 18px;
+      background: linear-gradient(135deg, #ffd700, #ffa500);
+      color: #000;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 1.1rem;
+      margin-top: 10px;
+    }
+
+    .error-box {
+      display: none;
+      padding: 18px;
+      background: rgba(255, 80, 80, 0.1);
+      border: 1px solid rgba(255, 80, 80, 0.4);
+      border-radius: 12px;
+      text-align: center;
+      color: #ff8080;
+    }
+
+    .error-box.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <div class="floating-timer" id="floatingTimer">
+    <div class="brand">🎯 L1 Earn</div>
+    <div class="timer-display">
+      <div class="timer-ring">
+        <svg viewBox="0 0 52 52">
+          <circle class="bg-c" cx="26" cy="26" r="22" />
+          <circle class="prog-c" id="progressCircle" cx="26" cy="26" r="22" />
+        </svg>
+        <div class="timer-num" id="timerPercent">100%</div>
+      </div>
+      <div class="timer-hms" id="timerHMS">00:00:20</div>
+    </div>
+    <div class="status-pill active" id="statusPill">⏳ Active</div>
+  </div>
+
+  <div class="container">
+
+    <div class="scroll-instruction" id="scrollInstruction">
+      <div>📜 Scroll every 2 seconds to keep timer running!</div>
+      <div class="scroll-indicator">
+        <div class="scroll-dot"></div>
+        <span id="scrollStatus">Scroll this page</span>
+      </div>
+    </div>
+
+    <div class="task-link-box" id="taskLinkBox">
+      <h3>Task Link</h3>
+      <div id="taskLinkText">Loading...</div>
+      <a id="openLinkBtn" href="#" target="_blank" class="open-link-btn">🔗 Open Link</a>
+    </div>
+
+    <div class="scroll-area" id="scrollArea">
+      <div class="scroll-content">
+        <h4>📋 Task Instructions</h4>
+        <p>Open the link above and stay on the page to earn your coin.</p>
+        <p>The timer runs for the required duration. Stay active!</p>
+        <p>Scroll this page every 2 seconds — if you stop, the timer pauses.</p>
+        <p>Once the timer completes, you will earn +1 coin automatically.</p>
+        <p>Each task can only be completed once per user.</p>
+        <p>Keep scrolling to keep the timer going! 👇</p>
+        <p>Thank you for participating. 🙏</p>
+        <p>Complete more tasks to earn more coins.</p>
+        <p>You can withdraw your coins once you reach the minimum threshold.</p>
+        <p>Good luck! 🎯</p>
+        <p>Keep going! Almost there...</p>
+        <p>Stay active and keep scrolling!</p>
+      </div>
+    </div>
+
+    <div class="success-box" id="successBox">
+      <div class="success-icon">🎉</div>
+      <h2>Task Complete!</h2>
+      <p>Congratulations! You have successfully completed the task.</p>
+      <div class="coin-badge" id="coinBadge">+1 Coin Earned! 💰</div>
+    </div>
+
+    <div class="error-box" id="errorBox">
+      <p id="errorText">⚠️ Something went wrong.</p>
+    </div>
+
+  </div>
+
+  <script>
+    const SCROLL_INTERVAL = 2000;
+    const CIRCUMFERENCE = 2 * Math.PI * 22;
+
+    const params = new URLSearchParams(window.location.search);
+    const taskId = params.get('taskId');
+    const userId = params.get('userId');
+
+    const progressCircle = document.getElementById('progressCircle');
+    const timerHMS = document.getElementById('timerHMS');
+    const timerPercent = document.getElementById('timerPercent');
+    const statusPill = document.getElementById('statusPill');
+    const successBox = document.getElementById('successBox');
+    const errorBox = document.getElementById('errorBox');
+    const errorText = document.getElementById('errorText');
+    const scrollStatus = document.getElementById('scrollStatus');
+    const taskLinkText = document.getElementById('taskLinkText');
+    const openLinkBtn = document.getElementById('openLinkBtn');
+    const scrollArea = document.getElementById('scrollArea');
+    const coinBadge = document.getElementById('coinBadge');
+    const scrollInstruction = document.getElementById('scrollInstruction');
+
+    progressCircle.style.strokeDasharray = CIRCUMFERENCE;
+    progressCircle.style.strokeDashoffset = '0';
+
+    let TOTAL_TIME = 20;
+    let timeLeft = TOTAL_TIME;
+    let timerRunning = true;
+    let lastScrollTime = Date.now();
+    let completed = false;
+    let timerInterval = null;
+
+    function formatHMS(secs) {
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = secs % 60;
+      return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function updateDisplay() {
+      timerHMS.textContent = formatHMS(Math.max(0, timeLeft));
+      const fraction = timeLeft / TOTAL_TIME;
+      const offset = CIRCUMFERENCE * (1 - fraction);
+      progressCircle.style.strokeDashoffset = offset;
+      timerPercent.textContent = Math.round(fraction * 100) + '%';
+
+      if (fraction > 0.5) {
+        progressCircle.style.stroke = '#00d4aa';
+        timerHMS.style.color = '#00d4aa';
+      } else if (fraction > 0.25) {
+        progressCircle.style.stroke = '#ffa500';
+        timerHMS.style.color = '#ffa500';
+      } else {
+        progressCircle.style.stroke = '#ff5050';
+        timerHMS.style.color = '#ff5050';
+      }
+    }
+
+    function setStatus(state) {
+      if (state === 'active') {
+        statusPill.className = 'status-pill active';
+        statusPill.textContent = '⏳ Active';
+      } else if (state === 'paused') {
+        statusPill.className = 'status-pill paused';
+        statusPill.textContent = '⏸️ Paused';
+      } else if (state === 'done') {
+        statusPill.className = 'status-pill done';
+        statusPill.textContent = '✅ Done!';
+      }
+    }
+
+    function checkScroll() {
+      const timeSinceScroll = Date.now() - lastScrollTime;
+      if (timeSinceScroll > SCROLL_INTERVAL + 500) {
+        if (timerRunning) {
+          timerRunning = false;
+          setStatus('paused');
+          scrollStatus.textContent = '⏸️ Scroll to resume!';
+        }
+      } else {
+        if (!timerRunning && !completed) {
+          timerRunning = true;
+          setStatus('active');
+          scrollStatus.textContent = '✅ Active!';
+        }
+      }
+    }
+
+    function onScroll() {
+      lastScrollTime = Date.now();
+      scrollStatus.textContent = '✅ Scrolled!';
+      setTimeout(() => {
+        if (!completed) scrollStatus.textContent = 'Scroll this page';
+      }, 1000);
+    }
+
+    scrollArea.addEventListener('scroll', onScroll);
+    window.addEventListener('scroll', onScroll);
+
+    async function loadConfig() {
+      try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+        if (data.success && data.taskDuration) {
+          TOTAL_TIME = data.taskDuration;
+          timeLeft = TOTAL_TIME;
+          timerHMS.textContent = formatHMS(TOTAL_TIME);
+        }
+      } catch (e) {}
+    }
+
+    async function loadTask() {
+      if (!taskId) { showError('Task ID not found.'); return; }
+      try {
+        const res = await fetch(`/api/task/${taskId}`);
+        const data = await res.json();
+        if (data.success && data.task) {
+          taskLinkText.innerHTML = `<a class="task-link" href="${data.task.link}" target="_blank">${data.task.link}</a>`;
+          openLinkBtn.href = data.task.link;
+        } else {
+          taskLinkText.textContent = 'Task not found';
+        }
+      } catch (e) {
+        taskLinkText.textContent = 'Failed to load';
+      }
+    }
+
+    async function completeTask() {
+      if (completed) return;
+      completed = true;
+      clearInterval(timerInterval);
+      setStatus('done');
+      timerHMS.textContent = '00:00:00';
+      progressCircle.style.strokeDashoffset = CIRCUMFERENCE;
+
+      try {
+        const res = await fetch('/api/complete-task', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ taskId, userId }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          scrollInstruction.style.display = 'none';
+          successBox.classList.add('show');
+          coinBadge.textContent = `Total Coins: ${data.coins} 💰`;
+        } else {
+          showError(data.message || 'Failed to complete task.');
+        }
+      } catch (e) {
+        showError('Failed to reach server.');
+      }
+    }
+
+    function showError(msg) {
+      errorText.textContent = '⚠️ ' + msg;
+      errorBox.classList.add('show');
+    }
+
+    async function init() {
+      await loadConfig();
+      updateDisplay();
+      await loadTask();
+
+      timerInterval = setInterval(() => {
+        checkScroll();
+        if (timerRunning && !completed) {
+          timeLeft--;
+          updateDisplay();
+          if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            completeTask();
+          }
+        }
+      }, 1000);
+    }
+
+    init();
+  </script>
+
+</body>
+</html>
